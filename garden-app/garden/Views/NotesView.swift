@@ -15,6 +15,8 @@ struct NotesView: View {
 
     @State private var selectionMode: Bool = false
     @State private var selectedNoteIDs: Set<UUID> = []
+    @State private var editorTarget: NoteEditorView.Target?
+    @AppStorage(NoteDraft.textKey) private var savedDraft: String = ""
 
     private var visibleSelectedID: UUID? {
         guard let id = selectedCategoryID else { return nil }
@@ -45,7 +47,8 @@ struct NotesView: View {
                         selectedCategoryID: visibleSelectedID,
                         searchQuery: searchQuery,
                         selectionMode: selectionMode,
-                        selectedNoteIDs: $selectedNoteIDs
+                        selectedNoteIDs: $selectedNoteIDs,
+                        onOpen: { editorTarget = .existing($0) }
                     )
 
                     if selectionMode {
@@ -57,13 +60,15 @@ struct NotesView: View {
                             onManageCategories: { showCategoryManager = true }
                         )
                         .transition(.move(edge: .bottom).combined(with: .opacity))
-                    } else {
-                        NoteComposerView(
-                            categories: categories,
-                            filterCategoryID: visibleSelectedID,
-                            onManageCategories: { showCategoryManager = true }
-                        )
                     }
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if !selectionMode {
+                    NewNoteButton(hasDraft: !savedDraft.isEmpty) { openNewNote() }
+                        .padding(.trailing, 20)
+                        .padding(.bottom, 16)
+                        .transition(.scale.combined(with: .opacity))
                 }
             }
             .toolbar {
@@ -107,12 +112,27 @@ struct NotesView: View {
             .sheet(isPresented: $showCategoryManager) {
                 CategoryManagerSheet()
             }
+            .sheet(item: $editorTarget) { target in
+                NoteEditorView(target: target)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .gardenFocusComposer)) { _ in
+                openNewNote()
+            }
             .searchable(text: $searchQuery, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search notes")
             .onReceive(NotificationCenter.default.publisher(for: .gardenSelectInbox)) { _ in
                 if let inbox = categories.first(where: { $0.name == "Inbox" }) {
                     selectedCategoryID = inbox.id
                 }
             }
+        }
+    }
+
+    /// The round + : straight to a new note (or the waiting draft).
+    private func openNewNote() {
+        if categories.isEmpty {
+            showCategoryManager = true
+        } else {
+            editorTarget = .new(categoryID: visibleSelectedID)
         }
     }
 

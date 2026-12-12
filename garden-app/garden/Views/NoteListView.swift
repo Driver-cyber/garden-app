@@ -6,6 +6,7 @@ struct NoteListView: View {
     let searchQuery: String
     var selectionMode: Bool = false
     @Binding var selectedNoteIDs: Set<UUID>
+    var onOpen: (Note) -> Void = { _ in }
 
     @Query(sort: \Note.createdAt, order: .reverse) private var allNotes: [Note]
     @Query(sort: \Category.sortOrder) private var categories: [Category]
@@ -50,7 +51,8 @@ struct NoteListView: View {
                             categoryName: categoryName(for: note),
                             selectionMode: selectionMode,
                             isSelected: selectedNoteIDs.contains(note.id),
-                            onSelectTap: { toggle(note.id) }
+                            onSelectTap: { toggle(note.id) },
+                            onOpen: { onOpen(note) }
                         )
                     }
                     if !selectionMode {
@@ -63,6 +65,7 @@ struct NoteListView: View {
                 }
             }
             .padding(14)
+            .padding(.bottom, 76)   // clear of the round + in the corner
         }
         .scrollDismissesKeyboard(.interactively)
         .animation(.spring(response: 0.35, dampingFraction: 0.78), value: selectionMode)
